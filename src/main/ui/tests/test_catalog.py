@@ -1,16 +1,7 @@
-from decimal import Decimal
-
 import pytest
 from playwright.sync_api import expect
 
-from src.main.ui.login import CATALOG_URL, LOGIN_URL, submit_login
-
-
-def open_catalog(page):
-    page.goto(LOGIN_URL)
-    submit_login(page, username='standard_user')
-    expect(page).to_have_url(CATALOG_URL)
-    expect(page.get_by_text('Products', exact=True)).to_be_visible()
+from src.main.ui.shop import amount, open_cart, open_catalog, product_card
 
 
 def test_six_products_are_visible(page):
@@ -35,9 +26,6 @@ def test_sort_by_name(page):
     expect(names).to_have_text(ascending)
 
 
-def amount(price_text):
-    return Decimal(price_text.removeprefix('$'))
-
 def test_sort_by_price(page):
     open_catalog(page)
     prices = page.locator('[data-test="inventory-item-price"]')
@@ -53,14 +41,6 @@ def test_sort_by_price(page):
     menu.select_option('hilo')
     expect(prices).to_have_text(high_to_low)
 
-
-def product_card(page,name):
-    title = page.get_by_text(name, exact=True)
-    return page.locator('[data-test="inventory-item"]').filter(has=title)
-
-def open_cart(page):
-    page.locator('[data-test="shopping-cart-link"]').click()
-    expect(page.get_by_text("Your Cart", exact=True)).to_be_visible()
 
 def test_add_bike_light(page):
     open_catalog(page)
