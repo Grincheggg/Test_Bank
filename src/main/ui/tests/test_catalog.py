@@ -5,75 +5,78 @@ from src.main.ui.shop import amount, open_cart, open_catalog, product_card
 
 
 def test_six_products_are_visible(page):
-    open_catalog(page)
-    cards = page.locator('[data-test="inventory-item"]:visible')
-    expect(cards).to_have_count(6)
+    catalog = open_catalog(page)
+    expect(catalog.cards).to_have_count(6)
 
 
 def test_sort_by_name(page):
-    open_catalog(page)
-    names = page.locator('[data-test="inventory-item-name"]')
-    expect(names).to_have_count(6)
-    original = names.all_text_contents()
+    catalog = open_catalog(page)
+    expect(catalog.names).to_have_count(6)
+    original = catalog.names.all_text_contents()
     ascending = sorted(original)
     descending = sorted(original, reverse=True)
     assert ascending != descending
 
-    menu = page.locator('[data-test="product-sort-container"]')
-    menu.select_option('za')
-    expect(names).to_have_text(descending)
-    menu.select_option('az')
-    expect(names).to_have_text(ascending)
+    catalog.sort_by('za')
+    expect(catalog.names).to_have_text(descending)
+    catalog.sort_by('az')
+    expect(catalog.names).to_have_text(ascending)
 
 
 def test_sort_by_price(page):
-    open_catalog(page)
-    prices = page.locator('[data-test="inventory-item-price"]')
-    expect(prices).to_have_count(6)
-    original = prices.all_text_contents()
+    catalog = open_catalog(page)
+    expect(catalog.cards).to_have_count(6)
+    original = catalog.prices.all_text_contents()
     low_to_high = sorted(original, key=amount)
     high_to_low = sorted(original, key=amount, reverse=True)
     assert low_to_high != high_to_low
 
-    menu = page.locator('[data-test="product-sort-container"]')
-    menu.select_option('lohi')
-    expect(prices).to_have_text(low_to_high)
-    menu.select_option('hilo')
-    expect(prices).to_have_text(high_to_low)
+    catalog.sort_by('lohi')
+    expect(catalog.prices).to_have_text(low_to_high)
+    catalog.sort_by('hilo')
+    expect(catalog.prices).to_have_text(high_to_low)
+
 
 
 def test_add_bike_light(page):
-    open_catalog(page)
-    card = product_card(page, 'Sauce Labs Bike Light')
-    card.get_by_role('button', name='Add to cart', exact=True).click()
-    expect(card.get_by_role('button', name='Remove', exact=True)).to_be_visible()
-    expect(page.locator('[data-test="shopping-cart-badge"]')).to_have_text('1')
+    catalog = open_catalog(page)
+    name = 'Sauce Labs Bike Light'
+    catalog.add_to_cart(name)
+    expect(catalog.remove_button(name)).to_be_visible()
+    expect(catalog.badge).to_have_text('1')
 
-    open_cart(page)
+    catalog.open_cart()
     names = page.locator('[data-test="inventory-item-name"]')
-    expect(names).to_have_text(['Sauce Labs Bike Light'])
+    expect(names).to_have_text([name])
+
+
+def test_add_red_shirt(page):
+    catalog = open_catalog(page)
+    name = 'Test.allTheThings() T-Shirt (Red)'
+    catalog.add_to_cart(name)
+
+    expect(catalog.remove_button(name)).to_be_visible()
+    expect(catalog.badge).to_have_text('1')
 
 @pytest.mark.parametrize('name', ['Sauce Labs Onesie', 'Test.allTheThings() T-Shirt (Red)'])
-def test_remove_from_catalog(page, name):
-    open_catalog(page)
-    card = product_card(page, name)
-    card.get_by_role('button', name='Add to cart', exact=True).click()
-    expect(card.get_by_role('button', name='Remove', exact=True)).to_be_visible()
-    expect(page.locator('[data-test="shopping-cart-badge"]')).to_have_text('1')
-    card.get_by_role('button', name='Remove', exact=True).click()
-    expect(card.get_by_role('button', name='Add to cart', exact=True)).to_be_visible()
-    expect(page.locator('[data-test="shopping-cart-badge"]')).to_be_hidden()
+def test_remove_from_catalog(page,name):
+    catalog = open_catalog(page)
+    catalog.add_to_cart(name)
+    expect(catalog.badge).to_have_text('1')
 
-    open_cart(page)
-    names = page.locator('[data-test="inventory-item-name"]')
-    expect(names).to_have_count(0)
+    catalog.remove_from_cart(name)
+    expect(catalog.badge).to_be_hidden()
+    expect(catalog.add_button(name)).to_be_visible()
+
+    catalog.open_cart()
+    expect(page.locator('[data-test="inventory-item"]')).to_have_count(0)
 
 
 @pytest.mark.parametrize('name', ['Sauce Labs Onesie', 'Sauce Labs Fleece Jacket'])
 def test_product_details(page, name):
-    open_catalog(page)
-    card = product_card(page, name)
-    title = card.locator('[data-test="inventory-item-name"]')
+    catalog = open_catalog(page)
+    card = catalog.card(name)
+    title = card.get_by_text(name, exact=True)
     expected_name = title.inner_text()
     expected_price = card.locator('[data-test="inventory-item-price"]').inner_text()
     title.click()

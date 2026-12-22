@@ -1,15 +1,25 @@
 from decimal import Decimal
 
-from playwright.sync_api import expect
+from playwright.sync_api import Page, expect
 
-from src.main.ui.login import CATALOG_URL, LOGIN_URL, submit_login
+from src.main.ui.pages.catalog_page import CatalogPage
+from src.main.ui.pages.login_page import LoginPage
+
+CATALOG_URL = CatalogPage.URL
 
 
-def open_catalog(page):
-    page.goto(LOGIN_URL)
-    submit_login(page, 'standard_user')
-    expect(page).to_have_url(CATALOG_URL)
-    expect(page.get_by_text('Products', exact=True)).to_be_visible()
+
+def open_catalog(page:Page)->CatalogPage:
+    login_page = LoginPage(page)
+    login_page.open()
+    login_page.login('standard_user', 'secret_sauce')
+    catalog = CatalogPage(page)
+    expect(page).to_have_url(CatalogPage.URL)
+    expect(catalog.title).to_have_text('Products')
+    expect(catalog.title).to_be_visible()
+    return catalog
+
+
 
 
 def product_card(page, name):
