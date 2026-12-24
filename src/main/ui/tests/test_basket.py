@@ -2,110 +2,96 @@ from decimal import Decimal
 
 from playwright.sync_api import expect
 
-from src.main.ui.shop import add_to_cart, amount, open_cart, open_catalog, product_card
+from src.main.ui.shop import amount, open_catalog
 
 BACKPACK = "Sauce Labs Backpack"
 JACKET = "Sauce Labs Fleece Jacket"
 BOLT_SHIRT = "Sauce Labs Bolt T-Shirt"
 RED_SHIRT = "Test.allTheThings() T-Shirt (Red)"
 
-def expect_items(page, names):
-    rows = page.locator('[data-test="inventory-item"]')
-    expect(rows).to_have_count(len(names))
+def expect_items(items, names):
+    expect(items).to_have_count(len(names))
     for name in names:
-        expect(product_card(page, name)).to_be_visible()
+        expect(items.get_by_text(name, exact=True)).to_be_visible()
 
 
 def test_add_item_and_check_in_cart(page):
-    open_catalog(page)
-    add_to_cart(page, BACKPACK)
-    open_cart(page)
+    catalog = open_catalog(page)
+    catalog.add_to_cart(BACKPACK)
+    basket = catalog.open_cart()
 
-    expect_items(page, [BACKPACK])
+    expect_items(basket.items, [BACKPACK])
 
 def test_add_items_and_check_in_cart(page):
-    open_catalog(page)
-    add_to_cart(page, JACKET)
-    add_to_cart(page, BOLT_SHIRT)
-    open_cart(page)
+    catalog = open_catalog(page)
+    catalog.add_to_cart(JACKET)
+    catalog.add_to_cart(BOLT_SHIRT)
+    basket = catalog.open_cart()
 
-    expect_items(page, [JACKET, BOLT_SHIRT])
+    expect_items(basket.items, [JACKET, BOLT_SHIRT])
 
 
 def test_remove_item_from_cart(page):
-    open_catalog(page)
-    add_to_cart(page, JACKET)
-    open_cart(page)
-    expect_items(page, [JACKET])
+    catalog = open_catalog(page)
+    catalog.add_to_cart(JACKET)
+    basket = catalog.open_cart()
+    expect_items(basket.items, [JACKET])
 
-    row = product_card(page, JACKET)
-    row.get_by_role('button',name='Remove', exact=True).click()
-    expect(page.locator('[data-test="title"]')).to_have_text('Your Cart')
-    expect_items(page, [])
+    basket.remove_item(JACKET)
+    expect(basket.title).to_have_text('Your Cart')
+    expect_items(basket.items, [])
 
 
 def test_remove_items_from_cart(page):
-    open_catalog(page)
-    add_to_cart(page, BACKPACK)
-    add_to_cart(page, RED_SHIRT)
-    open_cart(page)
-    expect_items(page, [BACKPACK, RED_SHIRT])
+    catalog = open_catalog(page)
+    catalog.add_to_cart(BACKPACK)
+    catalog.add_to_cart(RED_SHIRT)
+    basket = catalog.open_cart()
+    expect_items(basket.items, [BACKPACK, RED_SHIRT])
 
-    shirt = product_card(page, RED_SHIRT)
-    shirt.get_by_role('button', name='Remove', exact=True).click()
-    expect_items(page, [BACKPACK])
-    backpack = product_card(page, BACKPACK)
-    backpack.get_by_role('button', name='Remove', exact=True).click()
-    expect(page.locator('[data-test="title"]')).to_have_text('Your Cart')
-    expect_items(page, [])
+    basket.remove_item(BACKPACK)
+    expect_items(basket.items, [RED_SHIRT])
+
+    basket.remove_item(RED_SHIRT)
+    expect(basket.title).to_have_text('Your Cart')
+    expect_items(basket.items, [])
 
 
 def test_checkout_multiple_items(page):
-    open_catalog(page)
-    add_to_cart(page,JACKET)
-    add_to_cart(page,BOLT_SHIRT)
-    open_cart(page)
-    expect_items(page, [JACKET, BOLT_SHIRT])
+    catalog = open_catalog(page)
+    catalog.add_to_cart(JACKET)
+    catalog.add_to_cart(BOLT_SHIRT)
+    basket = catalog.open_cart()
+    expect_items(basket.items, [JACKET, BOLT_SHIRT])
 
-    quantities = page.locator("[data-test='item-quantity']")
-    expect(quantities).to_have_text(["1", "1"])
-    prices = page.locator("[data-test='inventory-item-price']")
-    expect(prices).to_have_count(2)
-    subtotal = sum(amount(text) for text in prices.all_text_contents())
+    expect(basket.quantities).to_have_text(['1', '1'])
+    expect(basket.prices).to_have_count(2)
+    subtotal = sum(amount(text) for text in basket.prices.all_text_contents())
 
-    page.get_by_role('button', name='Checkout', exact=True).click()
-    expect(page.locator('[data-test="title"]')).to_have_text('Checkout: Your Information')
+    checkout = basket.start_checkout()
+    checkout.submit_information('Test', 'User', '12345')
+    expect_items(checkout.items, [JACKET, BOLT_SHIRT])
 
-    page.get_by_placeholder('First Name', exact=True).fill('Test')
-    page.get_by_placeholder('Last Name', exact=True).fill('User')
-    page.get_by_placeholder('Zip/Postal Code', exact=True).fill('12345')
-
-    page.get_by_role("button", name="Continue", exact=True).click()
-
-    expect(page.locator('[data-test="title"]')).to_have_text('Checkout: Overview')
-
-    expect_items(page, [JACKET, BOLT_SHIRT])
-
+    expect(checkout.title).to_have_text('Checkout: Overview')
+    expect_items(checkout.items, [JACKET, BOLT_SHIRT])
     tax = Decimal('5.28')
-    expect(page.locator('[data-test="subtotal-label"]')).to_have_text(f'Item total: ${subtotal:.2f}')
-    expect(page.locator('[data-test="tax-label"]')).to_have_text(f'Tax: ${tax:.2f}')
-    expect(page.locator('[data-test="total-label"]')).to_have_text(f'Total: ${tax + subtotal:.2f}')
-    page.get_by_role('button', name='Finish', exact=True).click()
+    expect(checkout.subtotal).to_have_text(f'Item total: ${subtotal:.2f}')
+    expect(checkout.tax).to_have_text(f'Tax: ${tax:.2f}')
+    expect(checkout.total).to_have_text(f'Total: ${subtotal + tax:.2f}')
 
-    expect(page.locator('[data-test="title"]')).to_have_text('Checkout: Complete!')
-    expect(page.locator('[data-test="complete-header"]')).to_have_text('Thank you for your order!')
+    checkout.finish()
+    expect(checkout.confirmation).to_have_text('Thank you for your order!')
 
 
-def test_chekout_without_postal_code(page):
-    open_catalog(page)
-    add_to_cart(page,JACKET)
-    open_cart(page)
-    expect_items(page, [JACKET])
 
-    page.get_by_role('button', name='Checkout', exact=True).click()
-    page.get_by_placeholder('First Name', exact=True).fill('Test')
-    page.get_by_placeholder('Last Name', exact=True).fill('User')
-    page.get_by_role("button", name="Continue", exact=True).click()
+def test_checkout_without_postal_code(page):
+    catalog = open_catalog(page)
+    catalog.add_to_cart(JACKET)
+    basket = catalog.open_cart()
+    expect_items(basket.items, [JACKET])
 
-    expect(page.locator("[data-test='error']")).to_have_text("Error: Postal Code is required")
-    expect(page.locator("[data-test='title']")).to_have_text("Checkout: Your Information")
+    checkout = basket.start_checkout()
+    checkout.submit_information('Test', 'User', '')
+
+    expect(checkout.error).to_have_text('Error: Postal Code is required')
+    expect(checkout.title).to_have_text('Checkout: Your Information')

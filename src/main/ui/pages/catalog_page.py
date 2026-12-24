@@ -1,5 +1,7 @@
 from playwright.sync_api import Page, Locator, expect
 
+from src.main.ui.pages.basket_page import BasketPage
+
 
 class CatalogPage(Page):
     URL = "https://www.saucedemo.com/inventory.html"
@@ -33,14 +35,13 @@ class CatalogPage(Page):
     def sort_by(self, option: str):
         self.sort_menu.select_option(option)
 
-    def open_cart(self) ->None:
+    def open_cart(self) -> BasketPage:
         self.cart_link.click()
-        expect(self.page.get_by_text('Your Cart', exact=True)).to_be_visible()
+        basket = BasketPage(self.page)
+        expect(basket.title).to_have_text('Your Cart')
+        expect(basket.title).to_be_visible()
+        return basket
 
     def logout(self) -> None:
         self.page.get_by_role('button', name='Open Menu', exact=True).click()
         self.page.get_by_role('button', name='Logout', exact=True).click()
-
-
-
-
