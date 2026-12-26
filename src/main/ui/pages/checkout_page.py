@@ -1,7 +1,7 @@
 from playwright.sync_api import Page
 
 
-class CheckoutPage(Page):
+class CheckoutPage:
     def __init__(self, page: Page) -> None:
         self.title = page.locator('[data-test="title"]')
         self.items = page.locator('[data-test="inventory-item"]')

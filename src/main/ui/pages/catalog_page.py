@@ -3,7 +3,7 @@ from playwright.sync_api import Page, Locator, expect
 from src.main.ui.pages.basket_page import BasketPage
 
 
-class CatalogPage(Page):
+class CatalogPage:
     URL = "https://www.saucedemo.com/inventory.html"
 
     def __init__(self,page:Page)->None:

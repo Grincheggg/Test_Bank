@@ -1,6 +1,7 @@
 import allure
 from playwright.sync_api import Locator, expect
 
+from src.main.ui.pages.basket_page import BasketPage
 from src.main.ui.pages.catalog_page import CatalogPage
 
 class CatalogSteps:
@@ -22,3 +23,8 @@ class CatalogSteps:
             self.catalog.sort_by(option)
             expect(values).to_have_text(expected)
 
+    @allure.step('Добавить выбранные товары и открыть корзину')
+    def open_basket_with(self,names:list[str]) -> BasketPage:
+        for name in names:
+            self.add_product(name)
+        return self.catalog.open_cart()

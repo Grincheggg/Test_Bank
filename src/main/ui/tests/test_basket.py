@@ -2,96 +2,58 @@ from decimal import Decimal
 
 from playwright.sync_api import expect
 
-from src.main.ui.shop import amount, open_catalog
-
-BACKPACK = "Sauce Labs Backpack"
-JACKET = "Sauce Labs Fleece Jacket"
-BOLT_SHIRT = "Sauce Labs Bolt T-Shirt"
-RED_SHIRT = "Test.allTheThings() T-Shirt (Red)"
-
-def expect_items(items, names):
-    expect(items).to_have_count(len(names))
-    for name in names:
-        expect(items.get_by_text(name, exact=True)).to_be_visible()
+from src.main.ui.shop import expect_items
+from src.main.ui.steps.basket_steps import BasketSteps
+from src.main.ui.products import BACKPACK, BOLT_SHIRT, JACKET, RED_SHIRT
 
 
-def test_add_item_and_check_in_cart(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(BACKPACK)
-    basket = catalog.open_cart()
+def test_add_item_and_check_in_cart(catalog_steps):
+    basket = catalog_steps.open_basket_with([BACKPACK])
+    actions = BasketSteps(basket)
 
-    expect_items(basket.items, [BACKPACK])
+    actions.expect_contents([BACKPACK])
 
-def test_add_items_and_check_in_cart(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(JACKET)
-    catalog.add_to_cart(BOLT_SHIRT)
-    basket = catalog.open_cart()
+def test_add_items_and_check_in_cart(catalog_steps):
+    basket = catalog_steps.open_basket_with([JACKET, BOLT_SHIRT])
+    actions = BasketSteps(basket)
 
-    expect_items(basket.items, [JACKET, BOLT_SHIRT])
+    actions.expect_contents([JACKET, BOLT_SHIRT])
 
 
-def test_remove_item_from_cart(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(JACKET)
-    basket = catalog.open_cart()
-    expect_items(basket.items, [JACKET])
+def test_remove_item_from_cart(basket_with_items):
+    actions = basket_with_items([JACKET])
 
-    basket.remove_item(JACKET)
-    expect(basket.title).to_have_text('Your Cart')
-    expect_items(basket.items, [])
+    actions.remove_product(JACKET)
+    actions.expect_contents([])
 
 
-def test_remove_items_from_cart(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(BACKPACK)
-    catalog.add_to_cart(RED_SHIRT)
-    basket = catalog.open_cart()
-    expect_items(basket.items, [BACKPACK, RED_SHIRT])
+def test_remove_items_from_cart(basket_with_items):
+    actions = basket_with_items([BACKPACK, RED_SHIRT])
 
-    basket.remove_item(BACKPACK)
-    expect_items(basket.items, [RED_SHIRT])
+    actions.remove_product(BACKPACK)
+    actions.expect_contents([RED_SHIRT])
 
-    basket.remove_item(RED_SHIRT)
-    expect(basket.title).to_have_text('Your Cart')
-    expect_items(basket.items, [])
-
-
-def test_checkout_multiple_items(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(JACKET)
-    catalog.add_to_cart(BOLT_SHIRT)
-    basket = catalog.open_cart()
-    expect_items(basket.items, [JACKET, BOLT_SHIRT])
-
-    expect(basket.quantities).to_have_text(['1', '1'])
-    expect(basket.prices).to_have_count(2)
-    subtotal = sum(amount(text) for text in basket.prices.all_text_contents())
-
-    checkout = basket.start_checkout()
-    checkout.submit_information('Test', 'User', '12345')
-    expect_items(checkout.items, [JACKET, BOLT_SHIRT])
-
-    expect(checkout.title).to_have_text('Checkout: Overview')
-    expect_items(checkout.items, [JACKET, BOLT_SHIRT])
-    tax = Decimal('5.28')
-    expect(checkout.subtotal).to_have_text(f'Item total: ${subtotal:.2f}')
-    expect(checkout.tax).to_have_text(f'Tax: ${tax:.2f}')
-    expect(checkout.total).to_have_text(f'Total: ${subtotal + tax:.2f}')
-
-    checkout.finish()
-    expect(checkout.confirmation).to_have_text('Thank you for your order!')
+    actions.remove_product(RED_SHIRT)
+    actions.expect_contents([])
 
 
 
-def test_checkout_without_postal_code(page):
-    catalog = open_catalog(page)
-    catalog.add_to_cart(JACKET)
-    basket = catalog.open_cart()
-    expect_items(basket.items, [JACKET])
+def test_checkout_multiple_items(basket_with_items):
+    actions = basket_with_items([JACKET, BOLT_SHIRT])
+    subtotal = actions.subtotal_for_single_units(2)
 
-    checkout = basket.start_checkout()
-    checkout.submit_information('Test', 'User', '')
+    order = actions.start_checkout()
+    order.submit_information('Test', 'User', '12345')
 
-    expect(checkout.error).to_have_text('Error: Postal Code is required')
-    expect(checkout.title).to_have_text('Checkout: Your Information')
+    expect(order.checkout.title).to_have_text('Checkout: Overview')
+    expect_items(order.checkout.items, [JACKET, BOLT_SHIRT])
+    order.expect_totals(subtotal, Decimal('5.28'))
+
+    order.finish_order()
+
+
+def test_checkout_without_postal_code(checkout_form):
+    checkout_form.submit_information('Test', 'User', '')
+
+    expect(checkout_form.checkout.error).to_have_text('Error: Postal Code is required')
+    expect(checkout_form.checkout.title).to_have_text('Checkout: Your Information')
